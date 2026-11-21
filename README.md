@@ -1,6 +1,6 @@
 # Shopping List
 
-A lightweight **progressive web app (PWA)** for grocery lists. Add items in **English or Lithuanian** (comma- or newline-separated); the app sorts them into categories, remembers your list offline, and works on mobile or desktop.
+A lightweight **progressive web app (PWA)** for grocery lists. Create **shops** (Tesco, Lidl, …) and add items per shop. Items go in **English or Lithuanian** (comma- or newline-separated); the app sorts them into categories, remembers everything offline, and works on mobile or desktop.
 
 ## Live demo
 
@@ -10,10 +10,12 @@ After enabling [GitHub Pages](https://docs.github.com/en/pages) for this repo (r
 
 ## Features
 
+- **Multiple shops**: switch with chips; add items to the active shop
 - Bulk add: type or paste many items at once
 - Automatic categories: Fruit & Vegetables, Meat & Fish, Dairy, Bakery, Pasta & Rice, Drinks, Household, Frozen, Other
 - Lithuanian-friendly matching (stems and word endings, diacritic-insensitive)
-- Tap an item to tick it off; delete individual items; **Clear ticked** or **Clear all** (with confirmation)
+- Rename or delete a shop; tap to tick items; **Clear ticked** or **Clear all** per shop (with confirmation)
+- Existing single-list data migrates into a default shop **My list**
 - Data stored in **localStorage** on your device
 - **Offline-first**: service worker caches the app after the first visit
 
@@ -36,7 +38,7 @@ Then visit `http://localhost:8080/`. The service worker needs a real origin (loc
 ### Tests
 
 ```bash
-node --test test/categorise.test.js
+node --test test/categorise.test.js test/storage.test.js
 ```
 
 ## Files
@@ -45,6 +47,7 @@ node --test test/categorise.test.js
 |------|---------|
 | `index.html` | UI and persistence |
 | `categorise.js` | EN/LT grocery categorisation (shared with tests) |
+| `storage.js` | Multi-shop state and legacy migration (shared with tests) |
 | `sw.js` | Service worker for offline caching |
 | `manifest.webmanifest` | PWA manifest |
 | `icon.svg`, `icon-192.png`, `icon-512.png` | App icons |

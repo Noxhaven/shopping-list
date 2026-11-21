@@ -64,6 +64,71 @@
       white-space: nowrap;
       border: 0;
     }
+    .shop-compose {
+      display: flex;
+      gap: 0.45rem;
+      align-items: stretch;
+      margin-bottom: 0.35rem;
+    }
+    .shop-compose input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.45rem 0.6rem;
+      font-size: 0.95rem;
+      font-family: inherit;
+      background-color: #ffffff;
+      background-image: none;
+      color: #2c2e30;
+      -webkit-text-fill-color: #2c2e30;
+      -webkit-appearance: none;
+      appearance: none;
+      forced-color-adjust: none;
+    }
+    .shop-compose input[type="text"]:focus {
+      outline: none;
+      border-color: rgba(184, 149, 74, 0.55);
+      box-shadow: 0 0 0 2px var(--gold-soft);
+    }
+    .new-shop-compose .btn-primary {
+      flex: 0 0 auto;
+      min-width: 3.5rem;
+      padding: 0.4rem 0.65rem;
+      font-size: 0.875rem;
+      box-shadow: none;
+    }
+    .shops-panel {
+      margin-bottom: 0.65rem;
+      forced-color-adjust: none;
+    }
+    .shop-chips {
+      display: flex;
+      gap: 0.4rem;
+      overflow-x: auto;
+      padding: 0.15rem 0 0.25rem;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .shop-chips::-webkit-scrollbar { display: none; }
+    .shop-chip {
+      flex: 0 0 auto;
+      padding: 0.35rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background-color: #ffffff;
+      background-image: none;
+      border: 1px solid var(--border);
+      color: var(--gold-deep);
+      cursor: pointer;
+      forced-color-adjust: none;
+    }
+    .shop-chip.active {
+      background: linear-gradient(180deg, rgba(210, 180, 110, 0.95), rgba(184, 149, 74, 0.92));
+      border-color: var(--gold-border);
+      color: #3d3428;
+    }
     .add-panel {
       background: transparent;
       background-image: none;
@@ -149,7 +214,7 @@
       font-size: 0.85rem;
       border: 1px solid rgba(196, 92, 84, 0.22);
     }
-    .toolbar { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .toolbar { display: flex; gap: 0.45rem; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; }
     .toolbar button { font-size: 0.85rem; padding: 0.45rem 0.75rem; }
     .empty { text-align: center; color: var(--muted); padding: 2rem 1rem; font-size: 0.95rem; }
     .category { margin-bottom: 1.25rem; }
@@ -247,6 +312,7 @@
         background: transparent;
         background-image: none;
       }
+      .shop-compose input[type="text"],
       .add-panel textarea,
       textarea#bulkInput {
         background-color: #ffffff;
@@ -254,6 +320,15 @@
         color: #2c2e30;
         -webkit-text-fill-color: #2c2e30;
         border-color: rgba(72, 88, 72, 0.22);
+      }
+      .shop-chip {
+        background-color: #ffffff;
+        background-image: none;
+        color: #4a4438;
+      }
+      .shop-chip.active {
+        background: linear-gradient(180deg, rgba(210, 180, 110, 0.95), rgba(184, 149, 74, 0.92));
+        color: #3d3428;
       }
       .item-list {
         background-color: #dfe8df;
@@ -280,6 +355,15 @@
       <span class="offline-badge" id="swStatus" hidden>PWA ready</span>
     </header>
 
+    <section class="shops-panel" aria-label="Shops">
+      <label class="visually-hidden" for="newShopInput">New shop name</label>
+      <div class="shop-compose new-shop-compose">
+        <input type="text" id="newShopInput" placeholder="New shop e.g. Tesco" autocomplete="off" enterkeyhint="done" />
+        <button type="button" class="btn-primary" id="btnNewShop">New</button>
+      </div>
+      <div class="shop-chips" id="shopChips" role="tablist" aria-label="Shops"></div>
+    </section>
+
     <section class="add-panel" aria-label="Add items">
       <label class="visually-hidden" for="bulkInput">Add items</label>
       <div class="add-compose">
@@ -289,6 +373,8 @@
     </section>
 
     <div class="toolbar" id="toolbar" hidden>
+      <button type="button" class="btn-ghost" id="btnRenameShop">Rename</button>
+      <button type="button" class="btn-danger" id="btnDeleteShop">Delete shop</button>
       <button type="button" class="btn-ghost" id="btnClearTicked">Clear ticked</button>
       <button type="button" class="btn-danger" id="btnClearAll">Clear all</button>
     </div>
@@ -297,37 +383,33 @@
   </div>
 
   <script src="categorise.js"></script>
+  <script src="storage.js"></script>
   <script>
-    const STORAGE_KEY = 'shopping-list-items-v1';
-
     function uid() {
       return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     }
 
-    function saveItems(items) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  const storageApi = {
+      getItem: (k) => localStorage.getItem(k),
+      setItem: (k, v) => localStorage.setItem(k, v),
+      removeItem: (k) => localStorage.removeItem(k)
+    };
+
+    const loaded = loadAppState(storageApi, categorize, uid);
+    let state = loaded.state;
+    if (loaded.changed) saveAppState(storageApi, state);
+
+    function persist() {
+      saveAppState(storageApi, state);
     }
 
-    function loadItems() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) return [];
-        let changed = false;
-        const refreshed = parsed.map((it) => {
-          const category = categorize(it.name);
-          if (it.category !== category) changed = true;
-          return { ...it, category };
-        });
-        if (changed) saveItems(refreshed);
-        return refreshed;
-      } catch {
-        return [];
-      }
+    function activeShop() {
+      return getActiveShop(state);
     }
 
-    let items = loadItems();
+    function activeItems() {
+      return activeShop().items;
+    }
 
     function parseBulkInput(text) {
       return text
@@ -344,50 +426,98 @@
       const ta = document.getElementById('bulkInput');
       const names = parseBulkInput(ta.value);
       if (!names.length) return;
+      const shop = activeShop();
       for (const name of names) {
         const label = displayName(name);
-        items.push({
+        shop.items.push({
           id: uid(),
           name: label,
           category: categorize(label),
           ticked: false
         });
       }
-      saveItems(items);
+      persist();
       ta.value = '';
       if (typeof autoGrowTextarea === 'function') autoGrowTextarea(ta);
       render();
     }
 
+    function createShopFromInput() {
+      const input = document.getElementById('newShopInput');
+      const name = normalizeShopName(input.value);
+      if (!name) return;
+      const id = uid();
+      state.shops.push({ id, name, items: [] });
+      state.activeShopId = id;
+      input.value = '';
+      persist();
+      render();
+    }
+
+    function selectShop(shopId) {
+      if (state.activeShopId === shopId) return;
+      state.activeShopId = shopId;
+      persist();
+      render();
+    }
+
+    function renameActiveShop() {
+      const shop = activeShop();
+      const next = normalizeShopName(window.prompt('Shop name', shop.name));
+      if (!next || next === shop.name) return;
+      shop.name = next;
+      persist();
+      render();
+    }
+
+    function deleteActiveShop() {
+      if (state.shops.length === 1) {
+        if (!confirm('Delete the only shop and start fresh?')) return;
+        state = createEmptyState(uid);
+      } else {
+        const shop = activeShop();
+        if (!confirm('Delete shop “' + shop.name + '” and all its items?')) return;
+        state.shops = state.shops.filter((s) => s.id !== shop.id);
+        if (!state.shops.some((s) => s.id === state.activeShopId)) {
+          state.activeShopId = state.shops[0].id;
+        }
+      }
+      persist();
+      render();
+    }
+
     function toggleItem(id) {
-      const it = items.find(x => x.id === id);
+      const it = activeItems().find((x) => x.id === id);
       if (it) {
         it.ticked = !it.ticked;
-        saveItems(items);
+        persist();
         render();
       }
     }
 
     function deleteItem(id) {
-      items = items.filter(x => x.id !== id);
-      saveItems(items);
+      const shop = activeShop();
+      shop.items = shop.items.filter((x) => x.id !== id);
+      persist();
       render();
     }
 
     function clearTicked() {
-      const before = items.length;
-      items = items.filter(x => !x.ticked);
-      if (items.length !== before) {
-        saveItems(items);
+      const shop = activeShop();
+      const before = shop.items.length;
+      shop.items = shop.items.filter((x) => !x.ticked);
+      if (shop.items.length !== before) {
+        persist();
         render();
       }
     }
 
     function clearAll() {
-      if (!items.length) return;
-      if (confirm('Remove every item from the list?')) {
-        items = [];
-        saveItems(items);
+      const shop = activeShop();
+      if (!shop.items.length) return;
+      if (confirm('Remove every item from “' + shop.name + '”?')) {
+        shop.items = [];
+        persist();
         render();
       }
     }
@@ -406,18 +536,42 @@
       return map;
     }
 
+    function renderShopChips() {
+      const container = document.getElementById('shopChips');
+      container.innerHTML = '';
+      for (const shop of state.shops) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'shop-chip' + (shop.id === state.activeShopId ? ' active' : '');
+        btn.textContent = shop.name;
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', shop.id === state.activeShopId ? 'true' : 'false');
+        btn.addEventListener('click', () => selectShop(shop.id));
+        container.appendChild(btn);
+      }
+      const active = activeShop();
+      const bulk = document.getElementById('bulkInput');
+      if (bulk) bulk.placeholder = 'Items for ' + active.name + '…';
+      const delBtn = document.getElementById('btnDeleteShop');
+      if (delBtn) delBtn.disabled = false;
+    }
+
     function render() {
+      renderShopChips();
       const root = document.getElementById('listRoot');
       const toolbar = document.getElementById('toolbar');
       root.innerHTML = '';
 
+      const items = activeItems();
+      toolbar.hidden = false;
+      document.getElementById('btnClearAll').disabled = items.length === 0;
+
       if (!items.length) {
-        toolbar.hidden = true;
-        root.innerHTML = '<p class="empty">Your list is empty. Add groceries above.</p>';
-        return;
+        root.innerHTML = '<p class="empty">No items for ' + escapeHtml(activeShop().name) + '. Add groceries above.</p>';
       }
 
-      toolbar.hidden = false;
+      if (!items.length) return;
+
       const groups = groupByCategory(items);
 
       for (const cat of CATEGORY_ORDER) {
@@ -481,6 +635,14 @@
       }
     }
 
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     const bulkInput = document.getElementById('bulkInput');
     function autoGrowTextarea(ta) {
       ta.style.height = 'auto';
@@ -489,6 +651,15 @@
     bulkInput.addEventListener('input', () => autoGrowTextarea(bulkInput));
     autoGrowTextarea(bulkInput);
 
+    document.getElementById('btnNewShop').addEventListener('click', createShopFromInput);
+    document.getElementById('newShopInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        createShopFromInput();
+      }
+    });
+    document.getElementById('btnRenameShop').addEventListener('click', renameActiveShop);
+    document.getElementById('btnDeleteShop').addEventListener('click', deleteActiveShop);
     document.getElementById('btnAdd').addEventListener('click', addItemsFromInput);
     bulkInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {

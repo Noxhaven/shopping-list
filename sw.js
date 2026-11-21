@@ -1,16 +1,17 @@
-const CACHE_VERSION = 'shopping-list-v8';
+const CACHE_VERSION = 'shopping-list-v9';
 
 const PRECACHE = [
   './',
   './index.html',
   './categorise.js',
+  './storage.js',
   './manifest.webmanifest',
   './icon.svg',
   './icon-192.png',
   './icon-512.png'
 ];
 
-const APP_FILE = /\/(index\.html|categorise\.js|manifest\.webmanifest|icon\.svg|icon-192\.png|icon-512\.png|sw\.js)(\?.*)?$/i;
+const APP_FILE = /\/(index\.html|categorise\.js|storage\.js|manifest\.webmanifest|icon\.svg|icon-192\.png|icon-512\.png|sw\.js)(\?.*)?$/i;
 
 function isAppRequest(request) {
   if (request.method !== 'GET') return false;
