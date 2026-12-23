@@ -471,6 +471,8 @@
     let showingHistory = false;
     let historyMenuName = '';
     let historyLongPressOpened = false;
+    let historyMenuCanDismiss = true;
+    let historyPointerDown = false;
     const HISTORY_LONG_PRESS_MS = 550;
     const HISTORY_MOVE_PX = 12;
 
@@ -594,15 +596,24 @@
 
     function closeHistoryMenu() {
       historyMenuName = '';
+      historyMenuCanDismiss = true;
       const menu = document.getElementById('historyMenu');
       const backdrop = document.getElementById('historyMenuBackdrop');
       if (menu) menu.hidden = true;
       if (backdrop) backdrop.hidden = true;
     }
 
+    function armHistoryMenuDismiss() {
+      setTimeout(() => {
+        historyMenuCanDismiss = true;
+      }, 0);
+    }
+
     function openHistoryMenu(name, clientX, clientY) {
       historyMenuName = name;
       historyLongPressOpened = true;
+      historyMenuCanDismiss = false;
+      if (!historyPointerDown) armHistoryMenuDismiss();
       const menu = document.getElementById('historyMenu');
       const backdrop = document.getElementById('historyMenuBackdrop');
       const title = document.getElementById('historyMenuTitle');
@@ -620,11 +631,16 @@
     }
 
     function deleteFromHistoryMenu() {
-      if (!historyMenuName) return;
+      if (!historyMenuCanDismiss || !historyMenuName) return;
       deleteHistoryProduct(state, historyMenuName);
       closeHistoryMenu();
       persist();
       render();
+    }
+
+    function cancelHistoryMenu() {
+      if (!historyMenuCanDismiss) return;
+      closeHistoryMenu();
     }
 
     function bindHistoryProductGestures(el, name) {
@@ -659,7 +675,10 @@
           clearPress();
         }
       });
-      el.addEventListener('pointerup', clearPress);
+      el.addEventListener('pointerup', () => {
+        clearPress();
+        if (!document.getElementById('historyMenu').hidden) armHistoryMenuDismiss();
+      });
       el.addEventListener('pointercancel', () => {
         moved = true;
         clearPress();
@@ -933,8 +952,19 @@
     });
     document.getElementById('btnHistory').addEventListener('click', toggleHistoryView);
     document.getElementById('historyMenuDelete').addEventListener('click', deleteFromHistoryMenu);
-    document.getElementById('historyMenuCancel').addEventListener('click', closeHistoryMenu);
-    document.getElementById('historyMenuBackdrop').addEventListener('click', closeHistoryMenu);
+    document.getElementById('historyMenuCancel').addEventListener('click', cancelHistoryMenu);
+    document.getElementById('historyMenuBackdrop').addEventListener('click', cancelHistoryMenu);
+    document.addEventListener('pointerdown', () => {
+      historyPointerDown = true;
+    }, true);
+    document.addEventListener('pointerup', () => {
+      historyPointerDown = false;
+      const menu = document.getElementById('historyMenu');
+      if (menu && !menu.hidden) armHistoryMenuDismiss();
+    }, true);
+    document.addEventListener('pointercancel', () => {
+      historyPointerDown = false;
+    }, true);
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeHistoryMenu();
     });
