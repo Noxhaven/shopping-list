@@ -38,7 +38,7 @@ Then visit `http://localhost:8080/`. The service worker needs a real origin (loc
 ### Tests
 
 ```bash
-node --test test/categorise.test.js test/storage.test.js
+npm test
 ```
 
 ## Files
