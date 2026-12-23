@@ -153,19 +153,21 @@ function deleteHistoryProduct(state, name) {
 }
 
 /**
- * Put a history product back on the active shop list.
- * Skips a duplicate when the same product is already on the list and not ticked.
+ * Put a history product on a chosen shop list.
+ * Skips a duplicate when the same product is already on that shop and not ticked.
  * @param {object} state
+ * @param {string} shopId
  * @param {unknown} name
  * @param {(name: string) => string} categorize
  * @param {() => string} createId
  * @returns {boolean} whether a new list item was added
  */
-function addHistoryProductToActiveShop(state, name, categorize, createId) {
+function addHistoryProductToShop(state, shopId, name, categorize, createId) {
   const label = normalizeProductName(name);
   const key = productKey(label);
   if (!key) return false;
-  const shop = getActiveShop(state);
+  const shop = state.shops.find((s) => s.id === shopId);
+  if (!shop) return false;
   const alreadyOpen = shop.items.some((it) => !it.ticked && productKey(it.name) === key);
   if (alreadyOpen) return false;
   shop.items.push({
@@ -175,6 +177,20 @@ function addHistoryProductToActiveShop(state, name, categorize, createId) {
     ticked: false
   });
   return true;
+}
+
+/**
+ * Put a history product back on the active shop list.
+ * Skips a duplicate when the same product is already on the list and not ticked.
+ * @param {object} state
+ * @param {unknown} name
+ * @param {(name: string) => string} categorize
+ * @param {() => string} createId
+ * @returns {boolean} whether a new list item was added
+ */
+function addHistoryProductToActiveShop(state, name, categorize, createId) {
+  const shop = getActiveShop(state);
+  return addHistoryProductToShop(state, shop.id, name, categorize, createId);
 }
 
 /**
@@ -344,6 +360,7 @@ if (typeof module !== 'undefined' && module.exports) {
     undoTickedProduct,
     sortedHistory,
     deleteHistoryProduct,
+    addHistoryProductToShop,
     addHistoryProductToActiveShop
   };
 }
@@ -365,5 +382,6 @@ if (typeof globalThis !== 'undefined') {
   globalThis.undoTickedProduct = undoTickedProduct;
   globalThis.sortedHistory = sortedHistory;
   globalThis.deleteHistoryProduct = deleteHistoryProduct;
+  globalThis.addHistoryProductToShop = addHistoryProductToShop;
   globalThis.addHistoryProductToActiveShop = addHistoryProductToActiveShop;
 }

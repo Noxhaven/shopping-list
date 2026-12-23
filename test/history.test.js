@@ -10,6 +10,7 @@ const {
   sortedHistory,
   deleteHistoryProduct,
   addHistoryProductToActiveShop,
+  addHistoryProductToShop,
   STORAGE_KEY
 } = require('../storage.js');
 const { categorize } = require('../categorise.js');
@@ -51,11 +52,15 @@ test('the list UI records a ticked product in history', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.match(html, /id="btnHistory"/);
   assert.match(html, /History · Istorija/);
+  const header = html.match(/<header>[\s\S]*?<\/header>/);
+  assert.ok(header, 'index.html must include the page header');
+  assert.match(header[0], /id="btnHistory"/);
+  assert.doesNotMatch(html, /PWA ready/);
+  assert.doesNotMatch(html, /id="swStatus"/);
   const shopsPanel = html.match(/<section class="shops-panel"[\s\S]*?<\/section>/);
   assert.ok(shopsPanel, 'index.html must include the shops panel');
   assert.match(shopsPanel[0], /id="shopChips"/);
-  assert.match(shopsPanel[0], /id="btnHistory"/);
-  assert.match(html, /\.shop-chips \{[\s\S]*?flex:\s*0 1 auto/);
+  assert.doesNotMatch(shopsPanel[0], /id="btnHistory"/);
   const toolbar = html.match(/<div class="toolbar" id="toolbar"[\s\S]*?<\/div>/);
   assert.ok(toolbar, 'index.html must include the list toolbar');
   assert.doesNotMatch(toolbar[0], /id="btnHistory"/);
@@ -65,6 +70,10 @@ test('the list UI records a ticked product in history', () => {
   assert.match(html, /Cancel · Atšaukti/);
   assert.match(html, /deleteHistoryProduct\(state, historyMenuName\)/);
   assert.match(html, /addEventListener\('contextmenu'/);
+  assert.match(html, /id="shopMenu"/);
+  assert.match(html, /Choose a shop · Pasirinkite parduotuvę/);
+  assert.match(html, /addHistoryProductToShop\(state, shopId, name, categorize, uid\)/);
+  assert.match(html, /openShopMenu\(name\)/);
 });
 
 test('ticking a product records it in history and history persists', () => {
@@ -159,4 +168,28 @@ test('adding from history skips a duplicate when the product is already on the l
   assert.equal(addedAgain, true);
   assert.equal(getActiveShop(state).items.length, 2);
   assert.equal(getActiveShop(state).items[1].ticked, false);
+});
+
+test('adding from history puts the product on the chosen shop and skips an unticked duplicate there', () => {
+  idSeq = 0;
+  const state = createEmptyState(testId);
+  const firstShopId = state.shops[0].id;
+  const secondShopId = testId();
+  state.shops.push({ id: secondShopId, name: 'Tesco', items: [] });
+  recordTickedProduct(state, 'Pienas', 1000);
+
+  const added = addHistoryProductToShop(state, secondShopId, 'Pienas', categorize, testId);
+  assert.equal(added, true);
+  assert.equal(state.shops.find((shop) => shop.id === firstShopId).items.length, 0);
+  assert.equal(state.shops.find((shop) => shop.id === secondShopId).items.length, 1);
+  assert.equal(state.shops.find((shop) => shop.id === secondShopId).items[0].name, 'Pienas');
+  assert.equal(state.shops.find((shop) => shop.id === secondShopId).items[0].ticked, false);
+
+  const duplicate = addHistoryProductToShop(state, secondShopId, 'pienas', categorize, testId);
+  assert.equal(duplicate, false);
+  assert.equal(state.shops.find((shop) => shop.id === secondShopId).items.length, 1);
+
+  const addedToFirst = addHistoryProductToShop(state, firstShopId, 'Pienas', categorize, testId);
+  assert.equal(addedToFirst, true);
+  assert.equal(state.shops.find((shop) => shop.id === firstShopId).items.length, 1);
 });
