@@ -14,8 +14,167 @@ function createEmptyState(createId) {
   return {
     version: 2,
     activeShopId: shopId,
-    shops: [{ id: shopId, name: DEFAULT_SHOP_NAME, items: [] }]
+    shops: [{ id: shopId, name: DEFAULT_SHOP_NAME, items: [] }],
+    history: []
   };
+}
+
+/**
+ * Display form used when adding items: trim and collapse inner spaces.
+ * @param {unknown} raw
+ */
+function normalizeProductName(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Match products the way the list treats the same item: case and surrounding spaces.
+ * @param {unknown} raw
+ */
+function productKey(raw) {
+  return normalizeProductName(raw).toLowerCase();
+}
+
+/**
+ * @param {unknown} history
+ * @returns {Array<{name: string, lastBoughtAt: number, timesBought: number}>}
+ */
+function sanitizeHistory(history) {
+  const byKey = new Map();
+  for (const entry of Array.isArray(history) ? history : []) {
+    if (!isPlainObject(entry)) continue;
+    const name = normalizeProductName(entry.name);
+    const key = productKey(name);
+    if (!key) continue;
+    const lastBoughtAt = Number(entry.lastBoughtAt);
+    const timesBought = Number(entry.timesBought);
+    const next = {
+      name,
+      lastBoughtAt: Number.isFinite(lastBoughtAt) ? lastBoughtAt : 0,
+      timesBought: Number.isFinite(timesBought) && timesBought > 0 ? Math.floor(timesBought) : 1
+    };
+    const prev = byKey.get(key);
+    if (!prev) {
+      byKey.set(key, next);
+      continue;
+    }
+    prev.timesBought += next.timesBought;
+    if (next.lastBoughtAt >= prev.lastBoughtAt) {
+      prev.name = next.name;
+      prev.lastBoughtAt = next.lastBoughtAt;
+    }
+  }
+  return sortedHistoryEntries([...byKey.values()]);
+}
+
+/**
+ * @param {Array<{name: string, lastBoughtAt: number, timesBought: number}>} entries
+ */
+function sortedHistoryEntries(entries) {
+  return entries.slice().sort((a, b) => {
+    if (b.lastBoughtAt !== a.lastBoughtAt) return b.lastBoughtAt - a.lastBoughtAt;
+    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  });
+}
+
+/**
+ * @param {object} state
+ */
+function ensureHistory(state) {
+  if (!Array.isArray(state.history)) state.history = [];
+  return state.history;
+}
+
+/**
+ * Record a ticked product. Same product updates the existing entry.
+ * @param {object} state
+ * @param {unknown} name
+ * @param {number} [now]
+ */
+function recordTickedProduct(state, name, now) {
+  const label = normalizeProductName(name);
+  const key = productKey(label);
+  if (!key) return;
+  const history = ensureHistory(state);
+  const boughtAt = Number.isFinite(now) ? now : Date.now();
+  const existing = history.find((entry) => productKey(entry.name) === key);
+  if (existing) {
+    existing.name = label;
+    existing.lastBoughtAt = boughtAt;
+    existing.timesBought = (Number(existing.timesBought) || 0) + 1;
+  } else {
+    history.push({ name: label, lastBoughtAt: boughtAt, timesBought: 1 });
+  }
+  state.history = sortedHistoryEntries(history);
+}
+
+/**
+ * Undo a mistaken tick. Removes the product only when this was its only recording.
+ * @param {object} state
+ * @param {unknown} name
+ */
+function undoTickedProduct(state, name) {
+  const key = productKey(name);
+  if (!key) return;
+  const history = ensureHistory(state);
+  const index = history.findIndex((entry) => productKey(entry.name) === key);
+  if (index === -1) return;
+  const nextCount = (Number(history[index].timesBought) || 1) - 1;
+  if (nextCount <= 0) {
+    history.splice(index, 1);
+  } else {
+    history[index].timesBought = nextCount;
+  }
+}
+
+/**
+ * @param {object} state
+ */
+function sortedHistory(state) {
+  return sortedHistoryEntries(ensureHistory(state));
+}
+
+/**
+ * Remove a product from history. Shopping-list items are left unchanged.
+ * @param {object} state
+ * @param {unknown} name
+ * @returns {boolean} whether a history entry was removed
+ */
+function deleteHistoryProduct(state, name) {
+  const key = productKey(name);
+  if (!key) return false;
+  const history = ensureHistory(state);
+  const next = history.filter((entry) => productKey(entry.name) !== key);
+  if (next.length === history.length) return false;
+  state.history = next;
+  return true;
+}
+
+/**
+ * Put a history product back on the active shop list.
+ * Skips a duplicate when the same product is already on the list and not ticked.
+ * @param {object} state
+ * @param {unknown} name
+ * @param {(name: string) => string} categorize
+ * @param {() => string} createId
+ * @returns {boolean} whether a new list item was added
+ */
+function addHistoryProductToActiveShop(state, name, categorize, createId) {
+  const label = normalizeProductName(name);
+  const key = productKey(label);
+  if (!key) return false;
+  const shop = getActiveShop(state);
+  const alreadyOpen = shop.items.some((it) => !it.ticked && productKey(it.name) === key);
+  if (alreadyOpen) return false;
+  shop.items.push({
+    id: createId(),
+    name: label,
+    category: categorize(label),
+    ticked: false
+  });
+  return true;
 }
 
 /**
@@ -39,7 +198,8 @@ function migrateLegacyItems(legacyItems, createId) {
           ticked: Boolean(it.ticked)
         }))
       }
-    ]
+    ],
+    history: []
   };
 }
 
@@ -52,6 +212,12 @@ function normalizeShopName(raw) {
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function emptyStateKeepingHistory(state, createId) {
+  const empty = createEmptyState(createId);
+  empty.history = sanitizeHistory(state && state.history);
+  return empty;
 }
 
 /**
@@ -82,10 +248,11 @@ function validateAndFixState(state, createId) {
   }
 
   if (shops.length === 0) {
-    return createEmptyState(createId);
+    return emptyStateKeepingHistory(state, createId);
   }
 
   state.shops = shops;
+  state.history = sanitizeHistory(state.history);
   if (!state.activeShopId || !state.shops.some((s) => s.id === state.activeShopId)) {
     state.activeShopId = state.shops[0].id;
   }
@@ -165,11 +332,19 @@ if (typeof module !== 'undefined' && module.exports) {
     createEmptyState,
     migrateLegacyItems,
     normalizeShopName,
+    normalizeProductName,
+    productKey,
+    sanitizeHistory,
     validateAndFixState,
     recategorizeState,
     loadAppState,
     getActiveShop,
-    saveAppState
+    saveAppState,
+    recordTickedProduct,
+    undoTickedProduct,
+    sortedHistory,
+    deleteHistoryProduct,
+    addHistoryProductToActiveShop
   };
 }
 
@@ -179,9 +354,16 @@ if (typeof globalThis !== 'undefined') {
   globalThis.createEmptyState = createEmptyState;
   globalThis.migrateLegacyItems = migrateLegacyItems;
   globalThis.normalizeShopName = normalizeShopName;
+  globalThis.normalizeProductName = normalizeProductName;
+  globalThis.productKey = productKey;
   globalThis.validateAndFixState = validateAndFixState;
   globalThis.recategorizeState = recategorizeState;
   globalThis.loadAppState = loadAppState;
   globalThis.getActiveShop = getActiveShop;
   globalThis.saveAppState = saveAppState;
+  globalThis.recordTickedProduct = recordTickedProduct;
+  globalThis.undoTickedProduct = undoTickedProduct;
+  globalThis.sortedHistory = sortedHistory;
+  globalThis.deleteHistoryProduct = deleteHistoryProduct;
+  globalThis.addHistoryProductToActiveShop = addHistoryProductToActiveShop;
 }
