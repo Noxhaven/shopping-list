@@ -32,11 +32,11 @@ function migrateLegacyItems(legacyItems, createId) {
       {
         id: shopId,
         name: DEFAULT_SHOP_NAME,
-        items: items.map((it) => ({
-          id: it && it.id ? String(it.id) : createId(),
-          name: it && it.name ? String(it.name) : '',
-          category: it && it.category ? String(it.category) : 'Other',
-          ticked: Boolean(it && it.ticked)
+        items: items.filter(isPlainObject).map((it) => ({
+          id: it.id ? String(it.id) : createId(),
+          name: it.name ? String(it.name) : '',
+          category: it.category ? String(it.category) : 'Other',
+          ticked: Boolean(it.ticked)
         }))
       }
     ]
@@ -50,28 +50,42 @@ function normalizeShopName(raw) {
     .slice(0, 64);
 }
 
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 /**
  * @param {object} state
  * @param {() => string} createId
  */
 function validateAndFixState(state, createId) {
-  if (!state || state.version !== 2 || !Array.isArray(state.shops)) {
+  if (!isPlainObject(state) || state.version !== 2 || !Array.isArray(state.shops)) {
     return createEmptyState(createId);
   }
-  if (state.shops.length === 0) {
-    return createEmptyState(createId);
-  }
+
+  const shops = [];
   for (const shop of state.shops) {
+    if (!isPlainObject(shop)) continue;
     if (!shop.id) shop.id = createId();
     shop.name = normalizeShopName(shop.name) || DEFAULT_SHOP_NAME;
-    if (!Array.isArray(shop.items)) shop.items = [];
-    for (const it of shop.items) {
+    const items = [];
+    for (const it of Array.isArray(shop.items) ? shop.items : []) {
+      if (!isPlainObject(it)) continue;
       if (!it.id) it.id = createId();
       if (typeof it.name !== 'string') it.name = '';
       if (typeof it.category !== 'string') it.category = 'Other';
       it.ticked = Boolean(it.ticked);
+      items.push(it);
     }
+    shop.items = items;
+    shops.push(shop);
   }
+
+  if (shops.length === 0) {
+    return createEmptyState(createId);
+  }
+
+  state.shops = shops;
   if (!state.activeShopId || !state.shops.some((s) => s.id === state.activeShopId)) {
     state.activeShopId = state.shops[0].id;
   }
@@ -110,7 +124,10 @@ function loadAppState(storage, categorize, createId) {
 
   if (raw) {
     try {
-      state = validateAndFixState(JSON.parse(raw), createId);
+      const parsed = JSON.parse(raw);
+      const before = JSON.stringify(parsed);
+      state = validateAndFixState(parsed, createId);
+      if (JSON.stringify(state) !== before) changed = true;
     } catch {
       state = createEmptyState(createId);
       changed = true;
