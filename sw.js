@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'shopping-list-v15';
+const CACHE_VERSION = 'shopping-list-v16';
 
 const PRECACHE = [
   './',

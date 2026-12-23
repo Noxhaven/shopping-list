@@ -102,15 +102,28 @@
       margin-bottom: 0.65rem;
       forced-color-adjust: none;
     }
+    .shop-chips-row {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.15rem 0 0.25rem;
+    }
     .shop-chips {
       display: flex;
+      flex: 1 1 auto;
+      min-width: 0;
       gap: 0.4rem;
       overflow-x: auto;
-      padding: 0.15rem 0 0.25rem;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
     }
     .shop-chips::-webkit-scrollbar { display: none; }
+    #btnHistory {
+      flex: 0 0 auto;
+      font-size: 0.85rem;
+      padding: 0.35rem 0.75rem;
+      white-space: nowrap;
+    }
     .shop-chip {
       flex: 0 0 auto;
       padding: 0.35rem 0.8rem;
@@ -422,7 +435,10 @@
         <input type="text" id="newShopInput" placeholder="New shop e.g. Tesco" autocomplete="off" enterkeyhint="done" />
         <button type="button" class="btn-primary" id="btnNewShop">New</button>
       </div>
-      <div class="shop-chips" id="shopChips" role="tablist" aria-label="Shops"></div>
+      <div class="shop-chips-row">
+        <div class="shop-chips" id="shopChips" role="tablist" aria-label="Shops"></div>
+        <button type="button" class="btn-ghost" id="btnHistory">History · Istorija</button>
+      </div>
     </section>
 
     <section class="add-panel" aria-label="Add items">
@@ -434,7 +450,6 @@
     </section>
 
     <div class="toolbar" id="toolbar" hidden>
-      <button type="button" class="btn-ghost" id="btnHistory">History · Istorija</button>
       <button type="button" class="btn-ghost" id="btnRenameShop">Rename</button>
       <button type="button" class="btn-danger" id="btnDeleteShop">Delete shop</button>
       <button type="button" class="btn-ghost" id="btnClearTicked">Clear ticked</button>
@@ -830,7 +845,7 @@
       root.innerHTML = '';
 
       const items = activeItems();
-      toolbar.hidden = false;
+      toolbar.hidden = showingHistory;
       const historyBtn = document.getElementById('btnHistory');
       if (historyBtn) {
         historyBtn.textContent = showingHistory ? 'List · Sąrašas' : 'History · Istorija';
