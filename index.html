@@ -217,6 +217,28 @@
     .toolbar { display: flex; gap: 0.45rem; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; }
     .toolbar button { font-size: 0.85rem; padding: 0.45rem 0.75rem; }
     .empty { text-align: center; color: var(--muted); padding: 2rem 1rem; font-size: 0.95rem; }
+    .history-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin: 0 0 0.65rem;
+    }
+    .history-head h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      color: var(--gold-deep);
+    }
+    .history-head p {
+      margin: 0.2rem 0 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .history-add {
+      flex: 0 0 auto;
+      font-size: 0.8rem;
+      padding: 0.35rem 0.65rem;
+    }
     .category { margin-bottom: 1.25rem; }
     .category h2 {
       font-size: 0.75rem;
@@ -373,6 +395,7 @@
     </section>
 
     <div class="toolbar" id="toolbar" hidden>
+      <button type="button" class="btn-ghost" id="btnHistory">History · Istorija</button>
       <button type="button" class="btn-ghost" id="btnRenameShop">Rename</button>
       <button type="button" class="btn-danger" id="btnDeleteShop">Delete shop</button>
       <button type="button" class="btn-ghost" id="btnClearTicked">Clear ticked</button>
@@ -398,6 +421,7 @@
     const loaded = loadAppState(storageApi, categorize, uid);
     let state = loaded.state;
     if (loaded.changed) saveAppState(storageApi, state);
+    let showingHistory = false;
 
     function persist() {
       saveAppState(storageApi, state);
@@ -419,7 +443,7 @@
     }
 
     function displayName(raw) {
-      return raw.trim().replace(/\s+/g, ' ');
+      return normalizeProductName(raw);
     }
 
     function addItemsFromInput() {
@@ -438,6 +462,7 @@
       }
       persist();
       ta.value = '';
+      showingHistory = false;
       if (typeof autoGrowTextarea === 'function') autoGrowTextarea(ta);
       render();
     }
@@ -457,6 +482,7 @@
     function selectShop(shopId) {
       if (state.activeShopId === shopId) return;
       state.activeShopId = shopId;
+      showingHistory = false;
       persist();
       render();
     }
@@ -473,7 +499,9 @@
     function deleteActiveShop() {
       if (state.shops.length === 1) {
         if (!confirm('Delete the only shop and start fresh?')) return;
+        const history = Array.isArray(state.history) ? state.history : [];
         state = createEmptyState(uid);
+        state.history = history;
       } else {
         const shop = activeShop();
         if (!confirm('Delete shop “' + shop.name + '” and all its items?')) return;
@@ -490,9 +518,23 @@
       const it = activeItems().find((x) => x.id === id);
       if (it) {
         it.ticked = !it.ticked;
+        if (it.ticked) recordTickedProduct(state, it.name, Date.now());
+        else undoTickedProduct(state, it.name);
         persist();
         render();
       }
+    }
+
+    function toggleHistoryView() {
+      showingHistory = !showingHistory;
+      render();
+    }
+
+    function addFromHistory(name) {
+      addHistoryProductToActiveShop(state, name, categorize, uid);
+      showingHistory = false;
+      persist();
+      render();
     }
 
     function deleteItem(id) {
@@ -556,6 +598,71 @@
       if (delBtn) delBtn.disabled = false;
     }
 
+    function renderHistory(root) {
+      const head = document.createElement('div');
+      head.className = 'history-head';
+      const titles = document.createElement('div');
+      const h2 = document.createElement('h2');
+      h2.textContent = 'History · Istorija';
+      const hint = document.createElement('p');
+      hint.textContent = 'Tap a product to add it to the list · Palieskite produktą, kad pridėtumėte į sąrašą';
+      titles.appendChild(h2);
+      titles.appendChild(hint);
+      head.appendChild(titles);
+      root.appendChild(head);
+
+      const entries = sortedHistory(state);
+      if (!entries.length) {
+        const empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'Ticked products appear here · Pažymėti produktai atsiras čia';
+        root.appendChild(empty);
+        return;
+      }
+
+      const ul = document.createElement('ul');
+      ul.className = 'item-list';
+      ul.setAttribute('aria-label', 'History · Istorija');
+      for (const entry of entries) {
+        const li = document.createElement('li');
+        li.className = 'item';
+
+        const main = document.createElement('div');
+        main.className = 'item-main';
+        main.setAttribute('role', 'button');
+        main.setAttribute('tabindex', '0');
+        main.setAttribute('aria-label', 'Add ' + entry.name + ' to the list · Pridėti ' + entry.name + ' į sąrašą');
+
+        const label = document.createElement('span');
+        label.className = 'item-label';
+        label.textContent = entry.name;
+        main.appendChild(label);
+
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'btn-ghost history-add';
+        add.textContent = 'Add · Pridėti';
+        add.setAttribute('aria-label', 'Add ' + entry.name + ' to the list · Pridėti ' + entry.name + ' į sąrašą');
+
+        main.addEventListener('click', () => addFromHistory(entry.name));
+        main.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            addFromHistory(entry.name);
+          }
+        });
+        add.addEventListener('click', (e) => {
+          e.stopPropagation();
+          addFromHistory(entry.name);
+        });
+
+        li.appendChild(main);
+        li.appendChild(add);
+        ul.appendChild(li);
+      }
+      root.appendChild(ul);
+    }
+
     function render() {
       renderShopChips();
       const root = document.getElementById('listRoot');
@@ -564,7 +671,21 @@
 
       const items = activeItems();
       toolbar.hidden = false;
+      const historyBtn = document.getElementById('btnHistory');
+      if (historyBtn) {
+        historyBtn.textContent = showingHistory ? 'List · Sąrašas' : 'History · Istorija';
+        historyBtn.setAttribute('aria-pressed', showingHistory ? 'true' : 'false');
+      }
+      document.getElementById('btnRenameShop').hidden = showingHistory;
+      document.getElementById('btnDeleteShop').hidden = showingHistory;
+      document.getElementById('btnClearTicked').hidden = showingHistory;
+      document.getElementById('btnClearAll').hidden = showingHistory;
       document.getElementById('btnClearAll').disabled = items.length === 0;
+
+      if (showingHistory) {
+        renderHistory(root);
+        return;
+      }
 
       if (!items.length) {
         root.innerHTML = '<p class="empty">No items for ' + escapeHtml(activeShop().name) + '. Add groceries above.</p>';
@@ -667,6 +788,7 @@
         addItemsFromInput();
       }
     });
+    document.getElementById('btnHistory').addEventListener('click', toggleHistoryView);
     document.getElementById('btnClearTicked').addEventListener('click', clearTicked);
     document.getElementById('btnClearAll').addEventListener('click', clearAll);
 

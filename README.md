@@ -15,6 +15,7 @@ After enabling [GitHub Pages](https://docs.github.com/en/pages) for this repo (r
 - Automatic categories: Fruit & Vegetables, Meat & Fish, Dairy, Bakery, Pasta & Rice, Drinks, Household, Frozen, Other
 - Lithuanian-friendly matching (stems and word endings, diacritic-insensitive)
 - Rename or delete a shop; tap to tick items; **Clear ticked** or **Clear all** per shop (with confirmation)
+- **History · Istorija**: ticked products are saved automatically; open History to add a past product back to the list. Clearing ticked items does not erase history
 - Existing single-list data migrates into a default shop **My list**
 - Data stored in **localStorage** on your device
 - **Offline-first**: service worker caches the app after the first visit
@@ -47,7 +48,7 @@ npm test
 |------|---------|
 | `index.html` | UI and persistence |
 | `categorise.js` | EN/LT grocery categorisation (shared with tests) |
-| `storage.js` | Multi-shop state and legacy migration (shared with tests) |
+| `storage.js` | Multi-shop state, product history, and legacy migration (shared with tests) |
 | `sw.js` | Service worker for offline caching |
 | `manifest.webmanifest` | PWA manifest |
 | `icon.svg`, `icon-192.png`, `icon-512.png` | App icons |
