@@ -8,6 +8,7 @@ const {
   recordTickedProduct,
   undoTickedProduct,
   sortedHistory,
+  deleteHistoryProduct,
   addHistoryProductToActiveShop,
   STORAGE_KEY
 } = require('../storage.js');
@@ -52,6 +53,10 @@ test('the list UI records a ticked product in history', () => {
   assert.match(html, /History · Istorija/);
   assert.match(html, /if \(it\.ticked\) recordTickedProduct\(state, it\.name, Date\.now\(\)\);/);
   assert.match(html, /else undoTickedProduct\(state, it\.name\);/);
+  assert.match(html, /Delete · Ištrinti/);
+  assert.match(html, /Cancel · Atšaukti/);
+  assert.match(html, /deleteHistoryProduct\(state, historyMenuName\)/);
+  assert.match(html, /addEventListener\('contextmenu'/);
 });
 
 test('ticking a product records it in history and history persists', () => {
@@ -110,6 +115,26 @@ test('unticking removes history only when that tick was the only recording', () 
   undoTickedProduct(state, 'obuoliai');
   assert.equal(sortedHistory(state).length, 1);
   assert.equal(sortedHistory(state)[0].timesBought, 1);
+});
+
+test('deleting a product from history persists and leaves the shopping list unchanged', () => {
+  idSeq = 0;
+  const storage = memoryStorage();
+  const state = createEmptyState(testId);
+  addListItem(state, 'milk');
+  recordTickedProduct(state, 'milk', 1000);
+  recordTickedProduct(state, 'duona', 2000);
+
+  const removed = deleteHistoryProduct(state, '  Milk ');
+  assert.equal(removed, true);
+  assert.deepEqual(sortedHistory(state).map((entry) => entry.name), ['duona']);
+  assert.equal(getActiveShop(state).items.length, 1);
+  assert.equal(getActiveShop(state).items[0].name, 'milk');
+
+  saveAppState(storage, state);
+  const loaded = loadAppState(storage, categorize, testId);
+  assert.deepEqual(sortedHistory(loaded.state).map((entry) => entry.name), ['duona']);
+  assert.equal(getActiveShop(loaded.state).items[0].name, 'milk');
 });
 
 test('adding from history skips a duplicate when the product is already on the list unticked', () => {

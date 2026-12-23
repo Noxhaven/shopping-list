@@ -137,6 +137,22 @@ function sortedHistory(state) {
 }
 
 /**
+ * Remove a product from history. Shopping-list items are left unchanged.
+ * @param {object} state
+ * @param {unknown} name
+ * @returns {boolean} whether a history entry was removed
+ */
+function deleteHistoryProduct(state, name) {
+  const key = productKey(name);
+  if (!key) return false;
+  const history = ensureHistory(state);
+  const next = history.filter((entry) => productKey(entry.name) !== key);
+  if (next.length === history.length) return false;
+  state.history = next;
+  return true;
+}
+
+/**
  * Put a history product back on the active shop list.
  * Skips a duplicate when the same product is already on the list and not ticked.
  * @param {object} state
@@ -327,6 +343,7 @@ if (typeof module !== 'undefined' && module.exports) {
     recordTickedProduct,
     undoTickedProduct,
     sortedHistory,
+    deleteHistoryProduct,
     addHistoryProductToActiveShop
   };
 }
@@ -347,5 +364,6 @@ if (typeof globalThis !== 'undefined') {
   globalThis.recordTickedProduct = recordTickedProduct;
   globalThis.undoTickedProduct = undoTickedProduct;
   globalThis.sortedHistory = sortedHistory;
+  globalThis.deleteHistoryProduct = deleteHistoryProduct;
   globalThis.addHistoryProductToActiveShop = addHistoryProductToActiveShop;
 }

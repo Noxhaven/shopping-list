@@ -15,7 +15,7 @@ After enabling [GitHub Pages](https://docs.github.com/en/pages) for this repo (r
 - Automatic categories: Fruit & Vegetables, Meat & Fish, Dairy, Bakery, Pasta & Rice, Drinks, Household, Frozen, Other
 - Lithuanian-friendly matching (stems and word endings, diacritic-insensitive)
 - Rename or delete a shop; tap to tick items; **Clear ticked** or **Clear all** per shop (with confirmation)
-- **History · Istorija**: ticked products are saved automatically; open History to add a past product back to the list. Clearing ticked items does not erase history
+- **History · Istorija**: ticked products are saved automatically; open History to add a past product back to the list. Long-press or right-click a history product to delete it. Clearing ticked items does not erase history
 - Existing single-list data migrates into a default shop **My list**
 - Data stored in **localStorage** on your device
 - **Offline-first**: service worker caches the app after the first visit
