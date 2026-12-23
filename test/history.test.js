@@ -55,6 +55,7 @@ test('the list UI records a ticked product in history', () => {
   assert.ok(shopsPanel, 'index.html must include the shops panel');
   assert.match(shopsPanel[0], /id="shopChips"/);
   assert.match(shopsPanel[0], /id="btnHistory"/);
+  assert.match(html, /\.shop-chips \{[\s\S]*?flex:\s*0 1 auto/);
   const toolbar = html.match(/<div class="toolbar" id="toolbar"[\s\S]*?<\/div>/);
   assert.ok(toolbar, 'index.html must include the list toolbar');
   assert.doesNotMatch(toolbar[0], /id="btnHistory"/);
