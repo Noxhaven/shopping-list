@@ -51,6 +51,14 @@ test('the list UI records a ticked product in history', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.match(html, /id="btnHistory"/);
   assert.match(html, /History · Istorija/);
+  const shopsPanel = html.match(/<section class="shops-panel"[\s\S]*?<\/section>/);
+  assert.ok(shopsPanel, 'index.html must include the shops panel');
+  assert.match(shopsPanel[0], /id="shopChips"/);
+  assert.match(shopsPanel[0], /id="btnHistory"/);
+  assert.match(html, /\.shop-chips \{[\s\S]*?flex:\s*0 1 auto/);
+  const toolbar = html.match(/<div class="toolbar" id="toolbar"[\s\S]*?<\/div>/);
+  assert.ok(toolbar, 'index.html must include the list toolbar');
+  assert.doesNotMatch(toolbar[0], /id="btnHistory"/);
   assert.match(html, /if \(it\.ticked\) recordTickedProduct\(state, it\.name, Date\.now\(\)\);/);
   assert.match(html, /else undoTickedProduct\(state, it\.name\);/);
   assert.match(html, /Delete · Ištrinti/);
