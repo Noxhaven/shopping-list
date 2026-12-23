@@ -32,7 +32,7 @@ const CATEGORY_RULES = [
       'dill', 'krap', 'radish', 'ridik', 'leek', 'poras', 'blueber', 'aviet', 'raspber',
       'lime fruit', 'courgette', 'aubergine', 'baklaz', 'eggplant', 'butternut squash',
       'acorn squash', 'sweet potato', 'batata', 'ginger', 'citrinž', 'rocket', 'rukkola',
-      'kale', 'kopust', 'sprout', 'rovitu', 'corn', 'kvieči', 'mais', 'peas', 'žirn', 'zirn',
+      'kale', 'kopust', 'sprout', 'rovitu', 'corn', 'kvieči', 'kukuruz', 'peas', 'žirn', 'zirn',
       'beans', 'pupel', 'asparagus', 'šparag', 'sparag', 'turnip', 'ropė', 'rope', 'pak choi',
       'spring onion', 'scallion', 'shallot', 'čiobrel', 'ciobrel', 'nectarine', 'brussels'
     ]
@@ -127,6 +127,27 @@ const PHRASE_OVERRIDES = [
 
 const SHORT_STEM_BLOCKLIST = new Set(['por', 'act', 'mes', 'pip', 'red', 'oil', 'tea', 'pea', 'ham']);
 
+/** Whole-word endings allowed after a stem. Blocks pork/por-style prefix matches. */
+const INFLECTION_SUFFIXES = new Set([
+  's', 'es', 'ies', 'ries',
+  'a', 'as', 'ai', 'ais', 'ams', 'aus',
+  'e', 'ei', 'ems', 'ens',
+  'i', 'iai', 'iais', 'iams', 'io', 'ios', 'is', 'iu', 'iui', 'ius',
+  'o', 'os', 'oms',
+  'u', 'ui', 'uje', 'ums', 'us',
+  'ys', 'yse', 'oje', 'ese'
+]);
+
+const SHORT_STEM_SUFFIXES = new Set([
+  's', 'es', 'as', 'is', 'ys', 'os', 'us', 'ai', 'iai', 'io', 'ios', 'o', 'a', 'u'
+]);
+
+function suffixAllowed(stem, extra) {
+  if (!extra) return true;
+  if (stem.length <= 3) return SHORT_STEM_SUFFIXES.has(extra);
+  return INFLECTION_SUFFIXES.has(extra);
+}
+
 function normalize(text) {
   return String(text)
     .toLowerCase()
@@ -155,25 +176,16 @@ function stemMatchScore(normalizedItem, stemRaw) {
 
   for (const w of words) {
     if (w === stem) return 800 + stem.length;
-    if (stem.length >= 3 && w.startsWith(stem) && w.length - stem.length <= 5) {
-      return 600 + stem.length + Math.min(w.length - stem.length, 3);
-    }
   }
 
   if (normalizedItem === stem) return 800 + stem.length;
 
-  if (stem.length < 4 || SHORT_STEM_BLOCKLIST.has(stem)) return 0;
-
   for (const w of words) {
-    if (w.length >= stem.length && w.startsWith(stem)) return 400 + stem.length;
-    if (stem.length >= 5 && w.includes(stem) && w.startsWith(stem.slice(0, 4))) return 200 + stem.length;
-  }
-
-  if (stem.length >= 5 && normalizedItem.includes(stem)) {
-    const idx = normalizedItem.indexOf(stem);
-    const before = idx === 0 || normalizedItem[idx - 1] === ' ';
-    const after = idx + stem.length === normalizedItem.length || normalizedItem[idx + stem.length] === ' ';
-    if (before && after) return 100 + stem.length;
+    if (!w.startsWith(stem)) continue;
+    const extra = w.slice(stem.length);
+    if (!suffixAllowed(stem, extra)) continue;
+    if (SHORT_STEM_BLOCKLIST.has(stem) && extra !== 's' && extra !== 'es') continue;
+    return 600 + stem.length + Math.min(extra.length, 3);
   }
 
   return 0;
@@ -208,7 +220,13 @@ function categorize(rawName) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { categorize, normalize, CATEGORY_ORDER, stemMatchScore };
+  module.exports = {
+    categorize,
+    normalize,
+    CATEGORY_ORDER,
+    CATEGORY_RULES,
+    stemMatchScore
+  };
 }
 
 if (typeof globalThis !== 'undefined') {
